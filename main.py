@@ -1,14 +1,15 @@
-import asyncio
-import random
 import os
+import random
+import asyncio
+import threading
+from http.server import HTTPServer, BaseHTTPRequestHandler
 from dotenv import load_dotenv
-
-from aiogram import Bot, Dispatcher, Router, F
-from aiogram.types import Message, CallbackQuery, ReplyKeyboardMarkup, KeyboardButton
+from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
+from aiogram.types import Message, ReplyKeyboardMarkup, KeyboardButton
+from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.fsm.storage.memory import MemoryStorage
 
 load_dotenv()
 
@@ -156,7 +157,23 @@ async def process_random_list(message: Message, state: FSMContext):
     finally:
         await state.clear()
 
+class HealthHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header('Content-type', 'text/plain')
+        self.end_headers()
+        self.wfile.write(b'Bot is running!')
+
+def run_health_server():
+    port = int(os.environ.get('PORT', 10000))
+    server = HTTPServer(('0.0.0.0', port), HealthHandler)
+    server.serve_forever()
+
 async def main():
+    thread = threading.Thread(target=run_health_server, daemon=True)
+    thread.start()
+    print("Health-сервер запущен на порту 10000")
+    
     print("Бот RandomPropBot запущен!")
     await dp.start_polling(bot)
 
